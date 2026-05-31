@@ -1,0 +1,144 @@
+local WindUI = 
+local bindable = Instance.new("BindableFunction")
+game:GetService("StarterGui"):SetCore("SendNotification", {
+    Title = "黑脚本",
+    Text = "祝你使用愉快",
+    Icon = "rbxassetid://97386915238927",
+    Duration = 5,
+    Callback = bindable,
+})
+wait(0.5)
+game:GetService("StarterGui"):SetCore("SendNotification", {
+    Title = "黑脚本",
+    Text = "制作人:-",
+    Icon = "rbxassetid://97386915238927",
+    Duration = 5,
+    Callback = bindable,
+})
+wait(0.1)
+
+-- 定义边框光流的旋转速度。数值越大，流光动画转动越快。
+local FLOW_SPEED = 5.5
+
+-- 定义边框线条的粗细程度。数值越大，边框越粗。
+local BORDER_THICKNESS = 1.7
+
+-- 强制统一整个界面使用的字体为 SourceSansBold (一种清晰、加粗的无衬线字体)。
+local FIXED_FONT = Enum.Font.SourceSansBold
+
+-- 定义一个颜色序列，用于创建边框上流动的光效。
+-- 这个序列让颜色从深红渐变到亮红再到白色，形成视觉上的“流光”效果。
+local WhiteFlowTheme = ColorSequence.new({
+    -- 在光效的起点 (0%)，亮红色
+    ColorSequenceKeypoint.new(0.00, Color3.fromHex("FF3333")),   -- 亮红
+    -- 在光效的 20% 位置，红紫色过渡
+    ColorSequenceKeypoint.new(0.20, Color3.fromHex("FF55AA")),   -- 粉红
+    -- 在光效的 40% 位置，紫红色
+    ColorSequenceKeypoint.new(0.40, Color3.fromHex("AA55FF")),   -- 紫罗兰
+    -- 在光效的 55% 位置，亮蓝色（中心高光）
+    ColorSequenceKeypoint.new(0.55, Color3.fromHex("33AAFF")),   -- 亮蓝
+    -- 在光效的 70% 位置，深蓝色
+    ColorSequenceKeypoint.new(0.70, Color3.fromHex("3366FF")),   -- 中蓝
+    -- 在光效的 85% 位置，蓝紫色
+    ColorSequenceKeypoint.new(0.85, Color3.fromHex("7733FF")),   -- 蓝紫
+    -- 在光效的终点 (100%)，亮红色（循环回起点）
+    ColorSequenceKeypoint.new(1.00, Color3.fromHex("FF3333")),   -- 亮红
+})
+local borderAnimation
+local borderInitialized = false
+
+function gradient(text, startColor, endColor)
+    local result = ""
+    local chars = {}
+    for uchar in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        table.insert(chars, uchar)
+    end
+    local length = #chars
+    for i = 1, length do
+        local t = (i - 1) / math.max(length - 1, 1)
+        local r = startColor.R + (endColor.R - startColor.R) * t
+        local g = startColor.G + (endColor.G - startColor.G) * t
+        local b = startColor.B + (endColor.B - startColor.B) * t
+        result = result .. string.format('<font color="rgb(%d,%d,%d)">%s</font>', 
+            math.floor(r * 255), math.floor(g * 255), math.floor(b * 255), chars[i])
+    end
+    return result
+end
+
+local function StartFontEnforcer()
+    if not Window or not Window.UIElements then 
+        task.wait(1)
+        if not Window or not Window.UIElements then return end
+    end  
+    local MainFrame = Window.UIElements.Main
+    local function setFont(instance)
+        if instance:IsA("TextLabel") or instance:IsA("TextButton") or instance:IsA("TextBox") then
+            pcall(function() 
+                instance.Font = FIXED_FONT 
+                instance.RichText = true
+            end)
+        end
+    end
+    for _, child in ipairs(MainFrame:GetDescendants()) do
+        setFont(child)
+    end
+    MainFrame.DescendantAdded:Connect(function(child)
+        setFont(child)
+    end)
+end
+local function createBorder(window)
+    if not window or not window.UIElements then
+        task.wait(1)
+        if not window or not window.UIElements then return nil end
+    end
+    local mainFrame = window.UIElements.Main
+    if not mainFrame then return nil end    
+    if mainFrame:FindFirstChild("FlowBorder") then return mainFrame.FlowBorder end    
+    if not mainFrame:FindFirstChildOfClass("UICorner") then
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 16)
+        corner.Parent = mainFrame
+    end    
+    local stroke = Instance.new("UIStroke")
+    stroke.Name = "FlowBorder"
+    stroke.Thickness = BORDER_THICKNESS
+    stroke.Color = Color3.new(1, 1, 1)
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.LineJoinMode = Enum.LineJoinMode.Round
+    stroke.Enabled = true
+    stroke.Parent = mainFrame    
+    local gradient = Instance.new("UIGradient")
+    gradient.Name = "StreamEffect"
+    gradient.Color = WhiteFlowTheme
+    gradient.Rotation = 0
+    gradient.Parent = stroke    
+    return stroke
+end
+local function startBorderAnimation(window)
+    if not window or not window.UIElements then return nil end
+    local mainFrame = window.UIElements.Main
+    if not mainFrame then return nil end    
+    local stroke = mainFrame:FindFirstChild("FlowBorder")
+    if not stroke then return nil end    
+    local gradient = stroke:FindFirstChild("StreamEffect")
+    if not gradient then return nil end    
+    if borderAnimation then borderAnimation:Disconnect() borderAnimation = nil end    
+    local animation
+    animation = game:GetService("RunService").Heartbeat:Connect(function()
+        if not stroke or stroke.Parent == nil then
+            animation:Disconnect()
+            return
+        end
+        gradient.Rotation = (tick() * FLOW_SPEED * 20) % 360
+    end)
+    borderAnimation = animation
+    return animation
+end
+
+function gradient(text, startColor, endColor)
+    local result = ""
+    local chars = {}
+    
+    for uchar in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        table.insert(chars, uchar)
+
